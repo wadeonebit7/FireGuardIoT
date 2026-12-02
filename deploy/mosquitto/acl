@@ -1,0 +1,10 @@
+user backend
+topic read fireguard/+/telemetry
+topic read fireguard/+/status
+topic read fireguard/+/ack
+topic write fireguard/+/commands
+
+pattern write fireguard/%u/telemetry
+pattern write fireguard/%u/status
+pattern write fireguard/%u/ack
+pattern read fireguard/%u/commands

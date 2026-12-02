@@ -1,0 +1,32 @@
+@model PublicDeviceState
+@{
+    ViewData["Title"] = "Reloj ambiental";
+    ViewData["BodyClass"] = "public-dashboard";
+}
+
+<div class="ambient-shell @(Model.Emergency ? "is-emergency" : "")" id="dashboardRoot">
+    <header class="topbar">
+        <a class="brand" href="/" aria-label="FireGuard IoT, inicio"><span class="brand-mark" aria-hidden="true">🔥</span><span><strong>FireGuard <em>IoT</em></strong><small>Control inteligente de incendios</small></span></a>
+        <div class="top-actions"><button class="sound-button" id="soundToggle" type="button" aria-pressed="false">🔊 Activar sonido</button><label class="volume-control" aria-label="Volumen"><span>Vol.</span><input id="soundVolume" type="range" min="0" max="1" step="0.05" value="0.55" /></label><button class="qr-button" type="button" data-dialog-open="qrDialog">▦ QR</button></div>
+    </header>
+    <section class="hero-status @(Model.Emergency ? "danger" : "safe")" aria-live="polite">
+        <div class="status-icon" id="heroIcon">@(Model.Emergency ? "🔥" : "✓")</div>
+        <div><span class="eyebrow" id="modeLabel">@(Model.Emergency ? "MODO EMERGENCIA" : "RELOJ AMBIENTAL")</span><h1 id="statusTitle">@(Model.Emergency ? "¡Incendio detectado!" : "Ambiente protegido")</h1><p id="statusSubtitle">@(Model.Emergency ? "Respuesta automática activada" : "Monitoreo continuo en habitación principal")</p></div>
+        <div class="connection-pill @(Model.Connected ? "online" : "offline")" id="connectionState"><span></span><strong>@(Model.Connected ? "En línea" : "Sin conexión")</strong><small id="lastUpdate">@(Model.ReceivedAtUtc is null ? "Esperando dispositivo" : $"hace {Model.AgeSeconds} s")</small></div>
+    </section>
+    <section class="clock-panel"><div class="clock-date" id="clockDate">—</div><div class="clock-time" id="clockTime">--:--</div><div class="clock-seconds" id="clockSeconds">--</div><p>Habitación principal · Santiago de Chile</p></section>
+    <section class="metric-grid" aria-label="Mediciones ambientales">
+        <article class="metric-card temperature"><div class="metric-icon">🌡️</div><div><span>Temperatura</span><strong id="temperatureValue">@(Model.TemperatureC?.ToString("0.0") ?? "—")<small> °C</small></strong><em id="temperatureSource">@(Model.TemperatureSimulated ? "Simulada" : "Sensor DHT11")</em></div></article>
+        <article class="metric-card humidity"><div class="metric-icon">💧</div><div><span>Humedad</span><strong id="humidityValue">@(Model.HumidityPercent?.ToString("0") ?? "—")<small> %</small></strong><em>Sensor DHT11</em></div></article>
+        <article class="metric-card smoke"><div class="metric-icon">☁</div><div><span>Humo / gases</span><strong id="smokeValue">@Model.SmokeAdc<small> ADC</small></strong><em id="smokeSource">@(Model.SmokeSimulated ? "Simulado" : Model.SmokeReady ? "Sensor MQ-2" : "Calentando")</em></div></article>
+        <article class="metric-card water"><div class="metric-icon">▰</div><div><span>Depósito de agua</span><strong id="waterValue">@Model.WaterPercent.ToString("0")<small> %</small></strong><em id="waterStatus">@(Model.WaterLow ? "Nivel bajo" : "Disponible")</em></div></article>
+    </section>
+    <section class="system-strip" aria-label="Respuesta del sistema">
+        <div class="system-item" id="pumpState"><span>◉</span><div><small>Bomba</small><strong>@(Model.PumpOn ? "Activada" : "En espera")</strong></div></div>
+        <div class="system-item" id="sprinklerState"><span>♨</span><div><small>Rociador</small><strong>@(Model.PumpOn ? "En funcionamiento" : "Preparado")</strong></div></div>
+        <div class="system-item" id="alarmState"><span>♢</span><div><small>Alarma física</small><strong>@(Model.AlarmOn ? "Activa" : "Preparada")</strong></div></div>
+        <div class="system-item"><span>⌁</span><div><small>Modo de bomba</small><strong id="pumpMode">@Model.PumpMode</strong></div></div>
+    </section>
+    <footer class="public-footer"><span>Prototipo educativo · Feria tecnológica</span><span>Los datos se actualizan en tiempo real</span><a class="admin-lock" asp-controller="Admin" asp-action="Index" aria-label="Acceso de administración" title="Administración">🔒</a></footer>
+</div>
+<dialog id="qrDialog" class="qr-dialog"><button type="button" class="dialog-close" data-dialog-close aria-label="Cerrar">×</button><span class="eyebrow">ACCESO PÚBLICO</span><h2>Escanea para ver FireGuard</h2><div class="qr-frame"><img src="/qr" alt="Código QR de este dashboard" /></div><p>Vista en tiempo real, sin cuenta y sin controles.</p><a class="button primary" href="/qr" download="fireguard-qr.svg">Descargar QR</a></dialog>

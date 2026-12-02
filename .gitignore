@@ -1,0 +1,9 @@
+bin/
+obj/
+.vs/
+.env
+.env.local
+firmware/FireGuardIoT/arduino_secrets.h
+backups/
+deploy/mosquitto/passwords
+*.user

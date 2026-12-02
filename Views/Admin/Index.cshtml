@@ -1,0 +1,39 @@
+@model AdminDashboardViewModel
+@{ ViewData["Title"] = "Centro de control"; ViewData["BodyClass"] = "admin-page"; var c = Model.Configuration; var t = Model.TechnicalState; }
+<div class="admin-shell">
+    <aside class="admin-nav"><a class="brand" href="/"><span class="brand-mark">🔥</span><span><strong>FireGuard <em>IoT</em></strong><small>Centro de control</small></span></a><nav><a class="active" href="/admin">⌂ Monitoreo y control</a><a href="/admin/history">▤ Historial y eventos</a><a href="/" target="_blank">◉ Vista pública</a></nav><form action="/admin/logout" method="post">@Html.AntiForgeryToken()<button class="nav-logout" type="submit">Cerrar sesión</button></form></aside>
+    <main class="admin-main">
+        <header class="admin-header"><div><span class="eyebrow">HABITACIÓN PRINCIPAL</span><h1>Panel de pruebas</h1></div><div class="connection-pill @(Model.PublicState.Connected ? "online" : "offline")"><span></span><strong id="adminConnection">@(Model.PublicState.Connected ? "Dispositivo conectado" : "Dispositivo sin conexión")</strong></div></header>
+        <div id="adminNotice" class="notice" hidden></div>
+        <section class="admin-summary">
+            <article><span>🌡️ Temperatura efectiva</span><strong id="adminTemperature">@(Model.PublicState.TemperatureC?.ToString("0.0") ?? "—") °C</strong><small>@(Model.PublicState.TemperatureSimulated ? "SIMULADA" : "REAL")</small></article>
+            <article><span>☁ Humo efectivo</span><strong id="adminSmoke">@Model.PublicState.SmokeAdc ADC</strong><small>@(Model.PublicState.SmokeSimulated ? "SIMULADO" : "REAL")</small></article>
+            <article><span>▰ Nivel de agua</span><strong id="adminWater">@Model.PublicState.WaterPercent.ToString("0") %</strong><small>@(Model.PublicState.WaterLow ? "BAJO" : "DISPONIBLE")</small></article>
+            <article class="@(Model.PublicState.Emergency ? "summary-danger" : "")"><span>Estado general</span><strong id="adminEmergency">@(Model.PublicState.Emergency ? "EMERGENCIA" : "PROTEGIDO")</strong><small id="adminAge">hace @Model.PublicState.AgeSeconds s</small></article>
+        </section>
+        <div class="admin-grid">
+            <section class="panel control-panel"><div class="panel-heading"><div><span class="eyebrow">ACTUADORES</span><h2>Control de la bomba</h2></div><span class="panel-icon">◉</span></div>
+                <form id="controlForm" action="/admin/control" method="post">@Html.AntiForgeryToken()
+                    <div class="segmented">
+                        <label><input type="radio" name="PumpMode" value="Automatic" checked="@(c.PumpMode == PumpMode.Automatic)" /><span>Automática<small>Sigue sensores</small></span></label>
+                        <label><input type="radio" name="PumpMode" value="ForcedOn" checked="@(c.PumpMode == PumpMode.ForcedOn)" /><span>Forzada ON<small>Siempre activa</small></span></label>
+                        <label class="danger-option"><input type="radio" name="PumpMode" value="ForcedOff" checked="@(c.PumpMode == PumpMode.ForcedOff)" /><span>Forzada OFF<small>Ignora alarma</small></span></label>
+                    </div><label class="danger-confirm" id="forcedOffConfirm" hidden><input type="checkbox" name="ConfirmForcedOffDuringEmergency" value="true" /> Confirmo que deseo apagar la bomba aunque exista una emergencia.</label>
+                    <div class="simulator"><div class="sim-header"><div><strong>Simulación de temperatura</strong><small>Sustituye el DHT11 para la lógica</small></div><label class="switch"><input type="checkbox" name="TemperatureSimulationEnabled" value="true" checked="@c.TemperatureSimulationEnabled" /><span></span></label></div><div class="slider-row"><input type="range" name="SimulatedTemperatureC" min="0" max="80" step="0.5" value="@c.SimulatedTemperatureC.ToString(System.Globalization.CultureInfo.InvariantCulture)" /><output>@c.SimulatedTemperatureC.ToString("0.0") °C</output></div></div>
+                    <div class="simulator"><div class="sim-header"><div><strong>Simulación de humo</strong><small>Sustituye el MQ-2 para la lógica</small></div><label class="switch"><input type="checkbox" name="SmokeSimulationEnabled" value="true" checked="@c.SmokeSimulationEnabled" /><span></span></label></div><div class="slider-row"><input type="range" name="SimulatedSmokeAdc" min="0" max="1023" step="1" value="@c.SimulatedSmokeAdc" /><output>@c.SimulatedSmokeAdc ADC</output></div></div>
+                    <button class="button primary wide" type="submit">Aplicar controles</button>
+                </form>
+            </section>
+            <section class="panel"><div class="panel-heading"><div><span class="eyebrow">CALIBRACIÓN</span><h2>Umbrales del sistema</h2></div><span class="panel-icon">⚙</span></div>
+                <form id="configurationForm" action="/admin/configuration" method="post">@Html.AntiForgeryToken()<div class="form-grid">
+                    <label>Temperatura de alarma <span><input name="TemperatureThresholdC" type="number" min="0" max="80" step="0.5" value="@c.TemperatureThresholdC.ToString(System.Globalization.CultureInfo.InvariantCulture)" /> °C</span></label>
+                    <label>Humo de alarma <span><input name="SmokeThresholdAdc" type="number" min="0" max="1023" value="@c.SmokeThresholdAdc" /> ADC</span></label><label>Nivel bajo <span><input name="WaterLowThresholdAdc" type="number" min="0" max="1023" value="@c.WaterLowThresholdAdc" /> ADC</span></label><label>Depósito vacío <span><input name="WaterEmptyAdc" type="number" min="0" max="1023" value="@c.WaterEmptyAdc" /> ADC</span></label><label>Depósito lleno <span><input name="WaterFullAdc" type="number" min="0" max="1023" value="@c.WaterFullAdc" /> ADC</span></label>
+                </div><button class="button secondary wide" type="submit">Guardar calibración</button></form>
+                <div class="technical-block"><h3>Diagnóstico del dispositivo</h3><dl>
+                    <div><dt>DHT11</dt><dd id="techDht">@(t?.DhtValid == true ? "Lectura válida" : "Sin datos")</dd></div><div><dt>MQ-2</dt><dd id="techMq">@(t?.SmokeReady == true ? "Disponible" : "Calentando")</dd></div><div><dt>Humo crudo</dt><dd id="techRawSmoke">@(t?.RawSmokeAdc.ToString() ?? "—") ADC</dd></div><div><dt>Agua cruda</dt><dd id="techRawWater">@(t?.RawWaterAdc.ToString() ?? "—") ADC</dd></div><div><dt>Wi-Fi</dt><dd id="techRssi">@(t is null ? "—" : $"{t.RssiDbm} dBm")</dd></div><div><dt>Firmware</dt><dd id="techFirmware">@(t?.FirmwareVersion ?? "—")</dd></div><div><dt>Uptime</dt><dd id="techUptime">@(t is null ? "—" : TimeSpan.FromMilliseconds(t.UptimeMs).ToString("d'd 'hh':'mm':'ss"))</dd></div><div><dt>Última orden</dt><dd id="techCommand">@(t?.LastCommandId ?? "—")</dd></div>
+                </dl></div>
+            </section>
+        </div>
+        <section class="panel recent-panel"><div class="panel-heading"><div><span class="eyebrow">REGISTRO</span><h2>Actividad reciente</h2></div><a class="button ghost" href="/admin/history">Ver historial completo</a></div><div class="event-list">@foreach (var item in Model.RecentEvents) { <article class="event @item.Severity.ToLowerInvariant()"><span></span><div><strong>@item.Type</strong><p>@item.Message</p></div><time>@item.OccurredAtUtc.ToLocalTime().ToString("dd/MM HH:mm:ss")</time></article> } @if (!Model.RecentEvents.Any()) { <p class="empty-state">Aún no hay eventos registrados.</p> }</div></section>
+    </main>
+</div>

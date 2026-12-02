@@ -1,0 +1,54 @@
+services:
+  web:
+    build: .
+    restart: unless-stopped
+    ports: ["8080:8080"]
+    depends_on:
+      db: { condition: service_healthy }
+      mqtt: { condition: service_started }
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__FireGuard: server=db;port=3306;database=${MYSQL_DATABASE};user=${MYSQL_USER};password=${MYSQL_PASSWORD}
+      Mqtt__Host: mqtt
+      Mqtt__Port: 1883
+      Mqtt__UseTls: "false"
+      Mqtt__Username: backend
+      Mqtt__Password: ${MQTT_BACKEND_PASSWORD}
+      Admin__Email: ${ADMIN_EMAIL}
+      Admin__Password: ${ADMIN_PASSWORD}
+    volumes:
+      - dataprotection-local:/app/.aspnet/DataProtection-Keys
+    networks: [local]
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - mysql-local:/var/lib/mysql
+      - ./deploy/mysql/init:/docker-entrypoint-initdb.d:ro
+    networks: [local]
+  mqtt:
+    image: eclipse-mosquitto:2.0
+    restart: unless-stopped
+    ports: ["1883:1883"]
+    environment:
+      MQTT_BACKEND_PASSWORD: ${MQTT_BACKEND_PASSWORD}
+      MQTT_DEVICE_PASSWORD: ${MQTT_DEVICE_PASSWORD}
+    entrypoint: ["/bin/sh", "/opt/fireguard/init.sh"]
+    volumes:
+      - ./deploy/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./deploy/mosquitto/acl:/mosquitto/config/acl.source:ro
+      - ./deploy/mosquitto/init.sh:/opt/fireguard/init.sh:ro
+      - mosquitto-local:/mosquitto/data
+    networks: [local]
+networks: { local: {} }
+volumes: { mysql-local: {}, mosquitto-local: {}, dataprotection-local: {} }

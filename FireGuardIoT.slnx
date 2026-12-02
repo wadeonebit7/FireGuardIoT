@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="FireGuardIoT.csproj" />
+  <Project Path="tests/FireGuardIoT.Tests/FireGuardIoT.Tests.csproj" />
+</Solution>

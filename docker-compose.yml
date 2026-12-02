@@ -1,0 +1,105 @@
+services:
+  traefik:
+    image: traefik:v3.6
+    restart: unless-stopped
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.websecure.address=:443
+      - --entrypoints.mqtts.address=:8883
+      - --certificatesresolvers.letsencrypt.acme.tlschallenge=true
+      - --certificatesresolvers.letsencrypt.acme.email=${LETSENCRYPT_EMAIL}
+      - --certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json
+    ports: ["80:80", "443:443", "8883:8883"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - traefik-certs:/letsencrypt
+    networks: [edge]
+
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+      mqtt: { condition: service_started }
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__FireGuard: server=db;port=3306;database=${MYSQL_DATABASE};user=${MYSQL_USER};password=${MYSQL_PASSWORD}
+      Mqtt__Host: mqtt
+      Mqtt__Port: 1883
+      Mqtt__UseTls: "false"
+      Mqtt__Username: backend
+      Mqtt__Password: ${MQTT_BACKEND_PASSWORD}
+      Admin__Email: ${ADMIN_EMAIL}
+      Admin__Password: ${ADMIN_PASSWORD}
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.fireguard.rule=Host(`${DOMAIN}`)
+      - traefik.http.routers.fireguard.entrypoints=websecure
+      - traefik.http.routers.fireguard.tls.certresolver=letsencrypt
+      - traefik.http.services.fireguard.loadbalancer.server.port=8080
+    volumes:
+      - dataprotection-keys:/app/.aspnet/DataProtection-Keys
+    networks: [edge, internal]
+
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./deploy/mysql/init:/docker-entrypoint-initdb.d:ro
+    networks: [internal]
+
+  mqtt:
+    image: eclipse-mosquitto:2.0
+    restart: unless-stopped
+    environment:
+      MQTT_BACKEND_PASSWORD: ${MQTT_BACKEND_PASSWORD}
+      MQTT_DEVICE_PASSWORD: ${MQTT_DEVICE_PASSWORD}
+    entrypoint: ["/bin/sh", "/opt/fireguard/init.sh"]
+    volumes:
+      - ./deploy/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./deploy/mosquitto/acl:/mosquitto/config/acl.source:ro
+      - ./deploy/mosquitto/init.sh:/opt/fireguard/init.sh:ro
+      - mosquitto-data:/mosquitto/data
+    labels:
+      - traefik.enable=true
+      - traefik.tcp.routers.fireguard-mqtt.rule=HostSNI(`${DOMAIN}`)
+      - traefik.tcp.routers.fireguard-mqtt.entrypoints=mqtts
+      - traefik.tcp.routers.fireguard-mqtt.tls.certresolver=letsencrypt
+      - traefik.tcp.services.fireguard-mqtt.loadbalancer.server.port=1883
+    networks: [edge, internal]
+
+  db-backup:
+    image: mysql:8.4
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      MYSQL_PWD: ${MYSQL_PASSWORD}
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["while true; do mysqldump -h db -u ${MYSQL_USER} ${MYSQL_DATABASE} | gzip > /backups/fireguard-$$(date +%Y%m%d-%H%M%S).sql.gz; find /backups -type f -mtime +7 -delete; sleep 86400; done"]
+    volumes: [./backups:/backups]
+    networks: [internal]
+
+networks:
+  edge:
+  internal: { internal: true }
+volumes:
+  mysql-data:
+  mosquitto-data:
+  traefik-certs:
+  dataprotection-keys:

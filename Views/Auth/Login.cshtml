@@ -1,0 +1,13 @@
+@model LoginViewModel
+@{ ViewData["Title"] = "Acceso administrativo"; ViewData["BodyClass"] = "auth-page"; }
+<div class="auth-shell">
+    <a class="brand" href="/"><span class="brand-mark">🔥</span><span><strong>FireGuard <em>IoT</em></strong><small>Panel protegido</small></span></a>
+    <section class="auth-card">
+        <span class="auth-icon">🔒</span><span class="eyebrow">ADMINISTRACIÓN</span><h1>Acceso seguro</h1><p>Ingresa con la cuenta autorizada para controlar la maqueta.</p>
+        <form asp-action="Login" method="post"><input type="hidden" asp-for="ReturnUrl" /><div asp-validation-summary="ModelOnly" class="validation"></div>
+            <label asp-for="Email">Correo electrónico<input asp-for="Email" autocomplete="username" placeholder="admin@fireguard.local" /></label><span asp-validation-for="Email" class="validation"></span>
+            <label asp-for="Password">Contraseña<input asp-for="Password" autocomplete="current-password" placeholder="••••••••••••" /></label><span asp-validation-for="Password" class="validation"></span>
+            <label class="check"><input asp-for="RememberMe" /> Mantener sesión en este equipo</label><button class="button primary wide" type="submit">Ingresar al panel</button>
+        </form><a class="back-link" href="/">Volver al reloj ambiental</a>
+    </section>
+</div>
